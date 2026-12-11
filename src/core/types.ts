@@ -33,6 +33,8 @@ export interface Verification {
 export interface PlotSpec {
   /** Nerdamer-compatible expression in one variable. */
   expression: string;
+  /** LaTeX for the curve label; falls back to `expression` when absent. */
+  display?: string;
   variable: string;
   /** Optional points to mark (roots, stationary points, ...). */
   points?: { x: number; y?: number; label: string }[];

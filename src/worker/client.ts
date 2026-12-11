@@ -1,6 +1,5 @@
 import type { Solution, SolveOptions } from "../core/types";
 import { SolveError } from "../core/types";
-import { solveDirect } from "../core/solve";
 
 interface WorkerReply {
   id: number;
@@ -59,14 +58,13 @@ function getWorker(): Worker | null {
  * Runs the solver off the main thread. A runaway computation is terminated
  * after the timeout so the UI never freezes.
  */
-export function solveAsync(input: string, options: SolveOptions = {}, timeoutMs = 7000): Promise<Solution> {
+export async function solveAsync(input: string, options: SolveOptions = {}, timeoutMs = 7000): Promise<Solution> {
   const active = getWorker();
   if (!active) {
-    try {
-      return Promise.resolve(solveDirect(input, options));
-    } catch (err) {
-      return Promise.reject(err);
-    }
+    // Keep the CAS out of the initial bundle. Only environments without
+    // module workers (including jsdom) pay for this dynamic import.
+    const { solveDirect } = await import("../core/solve");
+    return solveDirect(input, options);
   }
   const id = ++sequence;
   return new Promise<Solution>((resolve, reject) => {
@@ -85,6 +83,3 @@ export function solveAsync(input: string, options: SolveOptions = {}, timeoutMs 
     active.postMessage({ id, input, options });
   });
 }
-
-/** For tests and environments without workers. */
-export { solveDirect };

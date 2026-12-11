@@ -1,3 +1,4 @@
+import { plainMath } from "./plain";
 import type { Step, StepKind, Verification } from "./types";
 
 let counter = 0;
@@ -18,9 +19,9 @@ export class StepBuilder {
     this.steps.push({
       id: `s${++counter}`,
       kind,
-      title,
+      title: plainMath(title),
       latex,
-      detail,
+      detail: detail === undefined ? detail : plainMath(detail),
       rule,
     });
     return this;
@@ -57,7 +58,7 @@ export class StepBuilder {
 }
 
 export function verification(ok: boolean, label: string, latex?: string): Verification {
-  return { ok, label, latex };
+  return { ok, label: plainMath(label), latex };
 }
 
 /** Joins multiple display lines with generous spacing. */

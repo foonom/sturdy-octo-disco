@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { plainMath } from "../core/plain";
 import type { PlotSpec } from "../core/types";
 
 interface GraphPanelProps {
@@ -33,7 +34,7 @@ export function GraphPanel({ plot, theme }: GraphPanelProps) {
     if (!container || !canvas) return;
 
     const draw = () => {
-      const rect = container.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       const width = Math.max(220, rect.width);
       const height = Math.max(220, rect.height);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -192,9 +193,9 @@ export function GraphPanel({ plot, theme }: GraphPanelProps) {
 
   return (
     <div className="graph-panel" ref={containerRef}>
-      <canvas ref={canvasRef} role="img" aria-label={`Graph of ${plot.expression}`} />
+      <canvas ref={canvasRef} role="img" aria-label={`Graph of ${plainMath(plot.display ?? plot.expression)}`} />
       <div className="graph-caption">
-        <span>y = {plot.expression}</span>
+        <span>y = {plainMath(plot.display ?? plot.expression)}</span>
         <span>auto-scaled</span>
       </div>
     </div>

@@ -51,7 +51,12 @@ export function cleanTex(tex: string): string {
     .replace(/_n/g, "n")
     .replace(/\\begin\{matrix\}/g, "\\begin{pmatrix}")
     .replace(/\\end\{matrix\}/g, "\\end{pmatrix}")
-    .replace(/\\left\(\s*\\right\)/g, "()");
+    .replace(/\\left\(\s*\\right\)/g, "()")
+    // Nerdamer writes coefficients as "2 \cdot x"; drop the dot in that case.
+    .replace(/([0-9)}])\s*\\cdot\s*(?=[a-zA-Z])/g, "$1")
+    // Nerdamer occasionally writes "2x+-12"; collapse redundant sign pairs.
+    .replace(/\+\s*-/g, "- ")
+    .replace(/-\s+-\s*/g, "+ ");
 }
 
 /** LaTeX for a Nerdamer expression, with a readable fallback. */
@@ -59,6 +64,17 @@ export function tex(expr: string): string {
   try {
     return cleanTex(nerdamer(expr).toTeX());
   } catch {
+    // Nerdamer does not parse equations. Render each side separately rather
+    // than dropping the whole expression into \text.
+    if (expr.includes("=")) {
+      const [lhs, ...rest] = expr.split("=");
+      const rhs = rest.join("=");
+      try {
+        return `${cleanTex(nerdamer(lhs).toTeX())} = ${cleanTex(nerdamer(rhs).toTeX())}`;
+      } catch {
+        // Fall through to the text fallback.
+      }
+    }
     return `\\text{${escapeLatex(expr)}}`;
   }
 }

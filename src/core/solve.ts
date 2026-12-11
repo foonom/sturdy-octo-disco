@@ -172,6 +172,7 @@ function attachPlotSamples(solution: Solution): Solution {
     ...solution,
     plot: {
       ...solution.plot,
+      display: solution.plot.display ?? tex(expression),
       xMin,
       xMax,
       yMin: solution.plot.yMin ?? yMin,

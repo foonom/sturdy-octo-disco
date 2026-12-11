@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Solution, Step, StepKind } from "../core/types";
+import { plainMath } from "../core/plain";
 import { LEVEL_LABEL } from "../core/topics";
 import { buildShareUrl, copyText } from "../lib/share";
 import { GraphPanel } from "./GraphPanel";
@@ -207,7 +208,7 @@ export function SolutionView({ solution, query, theme, onEdit }: SolutionViewPro
             <p className="verify-card__label">
               {verification.ok ? "Independently checked" : "Check flagged a problem"}
             </p>
-            <p className="verify-card__detail">{verification.label}</p>
+            <p className="verify-card__detail">{plainMath(verification.label)}</p>
             {verification.latex ? <Math latex={verification.latex} block className="verify-math" /> : null}
           </div>
           <span className="verify-card__stamp">{verification.ok ? "Verified" : "Review"}</span>
@@ -252,7 +253,7 @@ export function SolutionView({ solution, query, theme, onEdit }: SolutionViewPro
           <h3>Notes</h3>
           <ul>
             {solution.notes.map((note) => (
-              <li key={note}>{note}</li>
+              <li key={note}>{plainMath(note)}</li>
             ))}
           </ul>
         </section>

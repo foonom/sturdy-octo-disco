@@ -33,6 +33,22 @@ export function variableOf(input: string, fallback = "x"): string {
   }
 }
 
+function linearTerm(coefficient: string, variable: string): string {
+  const coef = simplify(coefficient);
+  if (coef === "1") return variable;
+  if (coef === "-1") return `-${variable}`;
+  return `${tex(coef)}${variable}`;
+}
+
+function constantPart(constant: string): string {
+  const value = simplify(constant);
+  if (value === "0") return "";
+  const rendered = tex(value);
+  return rendered.trim().startsWith("-")
+    ? ` - ${rendered.trim().slice(1)}`
+    : ` + ${rendered}`;
+}
+
 function normalForm(lhs: Node, rhs: Node): string {
   return `(${nodeToString(lhs)})-(${nodeToString(rhs)})`;
 }
@@ -107,24 +123,51 @@ export function solveLinear(input: string, options: SolveOptions): Solution {
     };
   }
 
+  const variableTerm = linearTerm(coef.a, variable);
   sb.rule(
-    "Collect the variable terms on one side",
-    `${tex(coef.a)}${variable} + ${tex(coef.b)} = 0`,
+    "Collect everything on one side",
+    `${variableTerm}${constantPart(coef.b)} = 0`,
     "Subtract the right-hand side from both sides and simplify.",
     "collect",
   );
   const rhs = simplify(`-(${coef.b})`);
+  const shift = numeric(coef.b);
+  const shiftReason = Number.isFinite(shift)
+    ? shift > 0
+      ? `Subtract ${tex(coef.b)} from both sides.`
+      : shift < 0
+        ? `Add ${tex(simplify(`-(${coef.b})`))} to both sides.`
+        : "The constant term is already zero."
+    : "Move the constant term to the other side.";
   sb.rule(
     "Move the constant to the other side",
-    `${tex(coef.a)}${variable} = ${tex(rhs)}`,
-    `Subtract ${tex(coef.b)} from both sides.`,
+    `${variableTerm} = ${tex(rhs)}`,
+    shiftReason,
     "inverse-add",
   );
   const answer = simplify(`(${rhs})/(${coef.a})`);
+  const coefficient = simplify(coef.a);
+  const coefficientValue = numeric(coefficient);
+  const clearFraction =
+    Number.isFinite(coefficientValue) &&
+    coefficientValue !== 0 &&
+    Math.abs(coefficientValue) < 1;
+  const divideReason =
+    coefficient === "1"
+      ? `The coefficient of ${variable} is already 1.`
+      : coefficient === "-1"
+        ? "Multiply both sides by -1."
+        : clearFraction
+          ? `Multiply both sides by ${tex(simplify(`1/(${coefficient})`))}.`
+          : `Divide both sides by ${tex(coefficient)}.`;
   sb.rule(
-    "Divide both sides by the coefficient",
+    coefficient === "-1"
+      ? "Change the signs"
+      : clearFraction
+        ? "Clear the fraction coefficient"
+        : "Divide both sides by the coefficient",
     `${variable} = ${tex(answer)}`,
-    `Divide by ${tex(coef.a)}.`,
+    divideReason,
     "inverse-multiply",
   );
   const ok = checkEquation(nodeToString(eq.lhs), nodeToString(eq.rhs), variable, answer);
