@@ -53,7 +53,24 @@ function tokenize(input: string): Token[] {
     if (/[a-zA-Z]/.test(c)) {
       const start = i;
       while (i < input.length && /[a-zA-Z]/.test(input[i])) i++;
-      out.push({ kind: "id", value: input.slice(start, i), pos: start });
+      const word = input.slice(start, i);
+      const lower = word.toLowerCase();
+      let lookahead = i;
+      while (lookahead < input.length && /\s/.test(input[lookahead])) lookahead++;
+      const isCall = input[lookahead] === "(";
+      const KEEP = new Set([
+        "pi", "e", "i", "infinity",
+        "theta", "alpha", "beta", "lambda", "mu", "sigma", "omega", "delta",
+      ]);
+      if ((isCall && FUNCTIONS.has(lower)) || KEEP.has(lower) || word.length === 1) {
+        out.push({ kind: "id", value: word, pos: start });
+      } else {
+        // School notation: 6xy and 2ab mean 6*x*y and 2*a*b. Split the run
+        // of letters into individual variables unless it is a known name.
+        for (let k = 0; k < word.length; k++) {
+          out.push({ kind: "id", value: word[k], pos: start + k });
+        }
+      }
       continue;
     }
     if (c === "(" || c === "[") {

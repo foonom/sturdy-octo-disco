@@ -458,7 +458,7 @@ export function solveSystem(input: string, options: SolveOptions): Solution {
         return [...freeVars(parsed.lhs), ...freeVars(parsed.rhs)];
       }),
     ),
-  ];
+  ].sort();
   if (variables.length < 2 || variables.length > 3) {
     throw new SolveError("Systems with 2 or 3 variables are supported", "Separate equations with a new line.");
   }

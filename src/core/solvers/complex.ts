@@ -5,13 +5,33 @@ import {
   magnitude,
   numeric,
   realPart,
-  rectform,
   simplify,
   tex,
 } from "../cas";
 import { fmtNumber } from "../fraction";
 import { SolveError, type Solution } from "../types";
 import { StepBuilder, verification } from "../steps";
+
+/** Exact arguments for the standard angles, with a numeric fallback. */
+function argumentExact(z: string, a: string, b: string): string {
+  const an = numeric(a);
+  const bn = numeric(b);
+  if (!Number.isFinite(an) || !Number.isFinite(bn)) return argument(z);
+  if (Math.abs(bn) < 1e-12) return an >= 0 ? "0" : "pi";
+  if (Math.abs(an) < 1e-12) return bn > 0 ? "pi/2" : "-pi/2";
+  const ratio = Math.abs(bn / an);
+  const root3 = Math.sqrt(3);
+  let base: string | undefined;
+  if (Math.abs(ratio - root3) < 1e-9) base = "pi/3";
+  else if (Math.abs(ratio - 1) < 1e-9) base = "pi/4";
+  else if (Math.abs(ratio - 1 / root3) < 1e-9) base = "pi/6";
+  if (!base) return argument(z);
+  if (an > 0) {
+    return bn > 0 ? base : `-(${base})`;
+  }
+  const positive = `pi-(${base})`;
+  return bn > 0 ? positive : `-(${positive})`;
+}
 
 function polarTex(r: string, theta: string): string {
   return `${tex(r)}\\left(\\cos\\left(${tex(theta)}\\right) + i\\sin\\left(${tex(theta)}\\right)\\right) = ${tex(r)}e^{i\\left(${tex(theta)}\\right)}`;
@@ -26,7 +46,7 @@ export function solveComplex(args: string, input: string, power = false): Soluti
     const n = Number(parts[1]);
     if (!Number.isInteger(n)) throw new SolveError("The power must be an integer");
     const r = magnitude(expr);
-    const theta = argument(expr);
+    const theta = argumentExact(expr, realPart(expr), imagPart(expr));
     sb.given(`z = ${tex(expr)},\\quad n = ${n}`, "Use De Moivre's theorem to raise a complex number to a power.");
     sb.rule(
       "Write z in polar form",
@@ -40,7 +60,7 @@ export function solveComplex(args: string, input: string, power = false): Soluti
       "Multiply the argument by n and raise the modulus to the power n.",
       "de-moivre",
     );
-    const exact = simplify(rectform(`(${expr})^(${n})`));
+    const exact = simplify(`(${expr})^(${n})`);
     sb.rule("Return to rectangular form", `z^{${n}} = ${tex(exact)}`, "Evaluate the trigonometric expressions and simplify.", "rect-form");
     sb.answer(tex(exact));
     return {
@@ -51,7 +71,7 @@ export function solveComplex(args: string, input: string, power = false): Soluti
       answerLatex: [tex(exact)],
       steps: sb.steps,
       verification: verification(
-        Math.abs(numeric(rectform(`(${expr})^(${n})`)) - numeric(exact)) < 1e-8,
+        Math.abs(numeric(`(${expr})^(${n})`) - numeric(exact)) < 1e-8,
         "Recompute the power numerically.",
       ),
       notes: [`Decimal value: ${fmtNumber(numeric(exact), 8)}`],
@@ -64,7 +84,7 @@ export function solveComplex(args: string, input: string, power = false): Soluti
   const a = realPart(z);
   const b = imagPart(z);
   const r = magnitude(z);
-  const theta = argument(z);
+  const theta = argumentExact(z, a, b);
   sb.given(`z = ${tex(z)}`, "Read off the real and imaginary parts.");
   sb.rule("Identify the real and imaginary parts", `a = \\operatorname{Re}(z) = ${tex(a)},\\quad b = \\operatorname{Im}(z) = ${tex(b)}`, "Write z = a + bi.", "parts");
   sb.rule(

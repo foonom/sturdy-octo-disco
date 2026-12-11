@@ -96,7 +96,7 @@ export function normalizeMath(input: string): string {
     s = s.replaceAll(greek, repl);
   }
   s = s.replace(/\{/g, "(").replace(/\}/g, ")");
-  s = s.replace(/\s+/g, " ").trim();
+  s = s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
   return s;
 }
 
@@ -105,8 +105,9 @@ export const COMMANDS = [
   "limit", "taylor", "laplace", "ilaplace", "det", "determinant", "inverse",
   "rref", "rank", "eigen", "eigenvalues", "gcd", "lcm", "modinv", "pfactor",
   "isprime", "crt", "dot", "cross", "norm", "stats", "mean", "median",
-  "binomial", "normal", "binom", "newton", "ap", "gp", "complex", "polar",
-  "ode", "dsolve", "impdiff", "partfrac", "div", "sum", "product", "plot",
+  "binomial", "normal", "normalcdf", "binom", "newton", "ap", "gp", "complex",
+  "complexpow", "polar", "ode", "dsolve", "impdiff", "partfrac", "div", "sum",
+  "product", "plot", "ilaplace", "eigenvalues",
   "roots", "coeffs", "deg", "pythag", "trig", "percent",
 ] as const;
 

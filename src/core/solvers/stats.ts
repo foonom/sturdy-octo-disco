@@ -55,7 +55,7 @@ export function solveStats(args: string, input: string): Solution {
   );
   sb.rule(
     "Find the mode",
-    `\\text{mode} = ${modes.join(", ")}`,
+    maxCount === 1 ? "\\text{no mode (every value occurs once)}" : `\\text{mode} = ${modes.join(", ")}`,
     maxCount === 1 ? "Every value occurs once, so there is no repeated mode." : `The highest frequency is ${maxCount}.`,
     "mode",
   );
@@ -74,7 +74,7 @@ export function solveStats(args: string, input: string): Solution {
   const answer = [
     `\\bar{x} = ${fmtNumber(mean, 8)}`,
     `\\text{median} = ${fmtNumber(med, 8)}`,
-    `\\text{mode} = ${modes.join(", ")}`,
+    maxCount === 1 ? "\\text{no mode}" : `\\text{mode} = ${modes.join(", ")}`,
     `\\sigma = ${fmtNumber(sd, 8)}`,
   ];
   sb.answer(answer);

@@ -6,7 +6,29 @@ import nerdamerModule from "nerdamer";
  * through these helpers so the CAS can be swapped or upgraded in one place.
  * Nerdamer 2.1 ships CommonJS types; the cast keeps the API surface explicit.
  */
-const nerdamer = nerdamerModule as any;
+const rawNerdamer = nerdamerModule as any;
+
+/**
+ * Nerdamer spells the natural logarithm `log`, does not understand `ln`, and
+ * prefers `asin`/`acos`/`atan`. Normalise those spellings at the boundary so
+ * callers can use ordinary notation.
+ */
+function compat(expr: string): string {
+  return expr
+    .replace(/\bln\s*\(/g, "log(")
+    .replace(/\barcsin\s*\(/g, "asin(")
+    .replace(/\barccos\s*\(/g, "acos(")
+    .replace(/\barctan\s*\(/g, "atan(");
+}
+
+const nerdamer: any = ((expr: string) => rawNerdamer(compat(expr))) as any;
+for (const method of [
+  "simplify", "expand", "factor", "partfrac", "diff", "integrate", "limit",
+  "taylor", "roots", "solve", "numeric", "laplace", "ilaplace",
+] as const) {
+  nerdamer[method] = (...args: unknown[]) =>
+    rawNerdamer[method](...args.map((arg) => (typeof arg === "string" ? compat(arg) : arg)));
+}
 
 export function nerd(expr: string): any {
   return nerdamer(expr);
@@ -25,6 +47,7 @@ export function cleanTex(tex: string): string {
     .replace(/\\mathrm\{acos\}/g, "\\arccos")
     .replace(/\\mathrm\{atan\}/g, "\\arctan")
     .replace(/\\mathrm\{i\}/g, "i")
+    .replace(/\\atan2/g, "\\operatorname{atan2}")
     .replace(/_n/g, "n")
     .replace(/\\begin\{matrix\}/g, "\\begin{pmatrix}")
     .replace(/\\end\{matrix\}/g, "\\end{pmatrix}")

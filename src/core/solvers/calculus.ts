@@ -268,6 +268,9 @@ function linearInner(node: Node, variable: string): { a: string; b: string } | u
 }
 
 function standardIntegral(node: Node, variable: string): { result: string; title: string; rule: string } | undefined {
+  if (node.type === "pow" && node.base.type === "var" && node.base.name === "e" && node.exp.type === "var" && node.exp.name === variable) {
+    return { result: `exp(${variable})`, title: "Integrate the exponential eˣ", rule: "standard-exp" };
+  }
   if (node.type === "fn" && node.args.length === 1) {
     const inner = linearInner(node.args[0], variable);
     if (!inner || simplify(inner.a) === "0") return undefined;
@@ -337,6 +340,15 @@ function byParts(node: Node, variable: string): { u: string; dv: string; result:
     const others = factors.filter((f) => !(f.type === "var" && f.name === variable));
     if (xs.length === 1 && others.length === 1) {
       const other = others[0];
+      if (other.type === "pow" && other.base.type === "var" && other.base.name === "e" && other.exp.type === "var" && other.exp.name === variable) {
+        return {
+          u: variable,
+          dv: `e^{${variable}}\\,d${variable}`,
+          result: simplify(`exp(${variable})*(${variable}-1)`),
+          title: "Integrate by parts with u = x, dv = eˣ dx",
+          rule: "by-parts",
+        };
+      }
       if (other.type === "fn" && other.name === "exp" && other.args[0].type === "var" && other.args[0].name === variable) {
         return {
           u: variable,
@@ -434,7 +446,7 @@ function integrateExpression(expression: string, variable: string, sb: StepBuild
   }
 
   const fraction = partfrac(expression, variable);
-  if (simplify(fraction) !== simplify(expression) && !fraction.includes("integrate")) {
+  if (fraction !== expression && !fraction.includes("partfrac") && !fraction.includes("integrate")) {
     sb.rule(
       "Split into partial fractions",
       `${tex(expression)} = ${tex(fraction)}`,
@@ -444,6 +456,7 @@ function integrateExpression(expression: string, variable: string, sb: StepBuild
     const pieces = flattenAdd(parseExpr(fraction));
     let total = "0";
     let ok = true;
+    let usedCas = false;
     for (const piece of pieces) {
       const p = powerTerm(piece, variable);
       if (p) {
@@ -460,13 +473,28 @@ function integrateExpression(expression: string, variable: string, sb: StepBuild
           total = simplify(`(${total})+(${st.result})`);
           sb.rule(st.title, `\\int ${tex(nodeToString(piece))}\\,d${variable} = ${tex(st.result)}`, "Integrate each partial fraction.", st.rule);
         } else {
-          ok = false;
-          break;
+          const pieceResult = integrate(nodeToString(piece), variable);
+          if (pieceResult.includes("integrate") || pieceResult.includes("Integral")) {
+            ok = false;
+            break;
+          }
+          usedCas = true;
+          sb.rule(
+            "Integrate the partial fraction",
+            `\\int ${tex(nodeToString(piece))}\\,d${variable} = ${tex(pieceResult)}`,
+            "Use the standard integral table on this simpler piece.",
+            "integrate-part",
+          );
+          total = simplify(`(${total})+(${pieceResult})`);
         }
       }
     }
     if (ok) {
-      return { primitive: total, method: "Partial fractions", tier: "A" };
+      return {
+        primitive: total,
+        method: "Partial fractions",
+        tier: usedCas ? "B" : "A",
+      };
     }
   }
 
@@ -629,8 +657,8 @@ export function solveLimit(
       node = undefined;
     }
     let current = expression;
-    let found = false;
-    for (let attempt = 0; attempt < 3 && node?.type === "div"; attempt++) {
+    const atInfinity = towards === "Infinity" || towards === "-Infinity";
+    for (let attempt = 0; attempt < 3 && !atInfinity && node?.type === "div"; attempt++) {
       const num = nodeToString(node.num);
       const den = nodeToString(node.den);
       const nVal = towards === "Infinity" ? NaN : numeric(subst(num, variable, towards));
@@ -661,10 +689,12 @@ export function solveLimit(
     sb.rule(
       "Evaluate the resulting limit",
       `\\lim_{${variable}\\to${tex(towards)}} ${tex(current)} = ${tex(answer)}`,
-      "After simplifying, direct substitution (or the standard limit) gives the value.",
+      atInfinity
+        ? "Compare the leading terms: the highest power of the variable dominates as it grows without bound."
+        : "After simplifying, direct substitution (or the standard limit) gives the value.",
       "evaluate",
     );
-    method = "L'Hôpital's rule";
+    method = atInfinity ? "Limits at infinity" : "L'Hôpital's rule";
     tier = "A";
   }
 
