@@ -1,0 +1,25 @@
+# OS & editors
+.DS_Store
+Thumbs.db
+*.swp
+
+# Dependencies & virtualenvs
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Common build outputs
+dist/
+build/
+out/
+target/
+*.o
+*.so
+*.a
+
+# Local secrets
+.env
+.env.*
+!.env.example
