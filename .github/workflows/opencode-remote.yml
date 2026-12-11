@@ -1,0 +1,115 @@
+name: OpenCode Remote Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Target branch (leave empty for repo default branch)"
+        required: false
+        default: ""
+      duration_minutes:
+        description: "Session lifetime in minutes (max 350)"
+        required: false
+        default: "180"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opencode-remote-${{ github.event.inputs.branch || github.event.repository.default_branch }}
+  cancel-in-progress: false
+
+jobs:
+  remote-agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TARGET_BRANCH: ${{ github.event.inputs.branch || github.event.repository.default_branch }}
+      DURATION_MINUTES: ${{ github.event.inputs.duration_minutes || '180' }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 50
+          persist-credentials: false
+
+      - name: Prepare Branch & Install OpenCode
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git_auth() {
+            git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" "$@"
+          }
+
+          git config user.name "opencode-bot[bot]"
+          git config user.email "opencode-bot[bot]@users.noreply.github.com"
+
+          if git_auth ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
+            git_auth fetch origin "$TARGET_BRANCH"
+            git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
+          else
+            git checkout -b "$TARGET_BRANCH"
+            git_auth push -u origin "$TARGET_BRANCH"
+          fi
+
+          curl -fsSL https://opencode.ai/v2/install | bash
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
+      - name: Start OpenCode Web UI & Sync Loop
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          if ! [[ "$DURATION_MINUTES" =~ ^[0-9]+$ ]] || [ "$DURATION_MINUTES" -gt 350 ]; then
+            echo "duration_minutes must be an integer <= 350"
+            exit 1
+          fi
+
+          export PATH="$HOME/.opencode/bin:$PATH"
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+
+          # Start OpenCode v2 background service in this repo
+          opencode service start || true
+
+          echo "========================================================"
+          echo "Open the pairing URL below on your phone/browser (valid 5m):"
+          opencode pair --remote --yes
+          echo "========================================================"
+          echo "Branch: $TARGET_BRANCH | Duration: ${DURATION_MINUTES}m"
+          echo "To stop & persist early, tell the agent: run 'touch /tmp/stop_runner'"
+
+          END_TS=$(( $(date +%s) + DURATION_MINUTES * 60 ))
+          LAST_HEAD=$(git rev-parse HEAD)
+
+          while [ "$(date +%s)" -lt "$END_TS" ] && [ ! -f /tmp/stop_runner ]; do
+            CUR_HEAD=$(git rev-parse HEAD)
+            if [ "$CUR_HEAD" != "$LAST_HEAD" ]; then
+              if git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push origin "HEAD:${TARGET_BRANCH}"; then
+                LAST_HEAD="$CUR_HEAD"
+              else
+                echo "Live push failed; final step will rebase and retry."
+              fi
+            fi
+            sleep 15
+          done
+
+      - name: Persist Session Changes
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(opencode): persist remote session changes"
+            fi
+          fi
+
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" pull --rebase --autostash origin "$TARGET_BRANCH"
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push origin "HEAD:${TARGET_BRANCH}"
